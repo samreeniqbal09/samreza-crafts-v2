@@ -6,7 +6,7 @@ Adnan Khan leads the project with Samreen Iqbal. The active repository is [samre
 
 Next.js App Router, React and TypeScript. The homepage and eight sample gift pages share a shopping session across navigation. The session clears on reload. The catalogue is illustrative. The checkout and custom gift forms provide local previews.
 
-The original design uses Lora headings, DM Sans controls and Playfair Display product names. The revised announcement strip has a torn-paper edge and links to occasions. The mobile menu uses a common type treatment for all main choices. Keep the design responsive and respect reduced-motion preferences.
+The approved design uses Lora headings, DM Sans controls and Playfair Display product names. The deep green announcement strip has ivory text, a torn-paper edge and a link to shop by occasion. The mobile menu uses a common type treatment for all main choices. Keep the design responsive and respect reduced-motion preferences.
 
 ## Next milestone
 
