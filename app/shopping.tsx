@@ -1,0 +1,138 @@
+import { useState } from 'react'
+import { money, type Gift, type Line } from './catalogue'
+import { Icon, Photo } from './ui'
+
+export function Product({ gift, add }: { gift: Gift; add: (gift: Gift, option: string, note: string) => void }) {
+  const [zoomed, setZoomed] = useState(false)
+  const [wrap, setWrap] = useState(gift.options?.[0] || '')
+  return <div className="product-layout">
+    <div className="gallery">
+      <div className={zoomed ? 'photo zoomed' : 'photo'}><Photo gift={gift} option={wrap} /></div>
+      <button className="zoom" onClick={() => setZoomed(!zoomed)}>{zoomed ? 'Zoom out' : 'Zoom in'}</button>
+    </div>
+    <form className="panel-body" onSubmit={event => {
+      event.preventDefault()
+      const data = new FormData(event.currentTarget)
+      add(gift, wrap || String(data.get('name') || '').trim(), String(data.get('note')).trim())
+    }}>
+      <p className="eyebrow">{gift.group}</p>
+      <h1>{gift.name}</h1>
+      <p className="price">{money(gift.price)}</p>
+      <p className="small">{gift.note}</p>
+      {gift.options && <>
+        <label htmlFor="wrap">Wrapping</label>
+        <select id="wrap" value={wrap} onChange={event => setWrap(event.target.value)}>
+          {gift.options.map(option => <option key={option}>{option}</option>)}
+        </select>
+      </>}
+      {gift.personal && <>
+        <label htmlFor="name">Name or initials</label>
+        <input id="name" name="name" required maxLength={12} pattern=".*\S.*" placeholder="Up to 12 characters" />
+      </>}
+      <label htmlFor="note">Gift note (optional)</label>
+      <textarea id="note" name="note" rows={2} maxLength={180} placeholder="Write a message for the recipient" />
+      <button className="btn">Add to cart · {money(gift.price)}</button>
+      <details>
+        <summary>Delivery &amp; payment <Icon name="down" /></summary>
+        <p className="small">Delivery charges depend on your address. Payment options are cash on delivery and bank transfer.</p>
+      </details>
+    </form>
+  </div>
+}
+
+function subtotal(lines: Line[]) {
+  return money(lines.reduce((sum, line) => sum + line.gift.price * line.quantity, 0))
+}
+
+export function Bag({ lines, update, checkout, close }: {
+  lines: Line[]; update: (lines: Line[]) => void; checkout: () => void; close: () => void
+}) {
+  function setQuantity(target: Line, quantity: number) {
+    update(lines.map(line => line === target ? { ...line, quantity } : line).filter(line => line.quantity > 0))
+  }
+  return <div className="panel-body">
+    {!lines.length ? <p className="empty">Your bag is empty.</p> : <>
+      {lines.map(line => <article className="item" key={JSON.stringify([line.gift.id, line.option, line.note])}>
+        <div className="photo"><Photo gift={line.gift} option={line.option} /></div>
+        <div>
+          <h3>{line.gift.name}</h3>
+          <p className="small">{line.option}{line.note && ' · Gift note: ' + line.note}</p>
+          <div className="row">
+            <div className="stepper">
+              <button aria-label="Decrease quantity" onClick={() => setQuantity(line, line.quantity - 1)}>−</button>
+              {line.quantity}
+              <button aria-label="Increase quantity" onClick={() => setQuantity(line, line.quantity + 1)}>+</button>
+            </div>
+            <strong>{money(line.quantity * line.gift.price)}</strong>
+          </div>
+          <button className="link" onClick={() => setQuantity(line, 0)}>Remove</button>
+        </div>
+      </article>)}
+      <div className="row total" aria-live="polite">Subtotal <span>{subtotal(lines)}</span></div>
+      <p className="small">Sample prices · Delivery excluded</p>
+      <button className="btn checkout-btn" onClick={checkout}>Guest checkout</button>
+    </>}
+    <button className="link" onClick={close}>Continue shopping</button>
+  </div>
+}
+
+export function Checkout({ lines, back }: { lines: Line[]; back: () => void }) {
+  const [review, setReview] = useState<FormData>()
+  return <>
+    <form className="panel-body" hidden={!!review} onSubmit={event => {
+      event.preventDefault()
+      setReview(new FormData(event.currentTarget))
+    }}>
+      <p className="small">Use sample details for this preview. No order will be placed.</p>
+      <label htmlFor="customer">Full name</label><input name="customer" id="customer" required maxLength={100} />
+      <label htmlFor="phone">Phone number</label><input name="phone" id="phone" type="tel" required pattern="[0-9+ ()\-]{7,18}" />
+      <label htmlFor="email">Email (optional)</label><input name="email" id="email" type="email" />
+      <label htmlFor="city">City</label><input name="city" id="city" required maxLength={80} />
+      <label htmlFor="address">Delivery address</label><textarea name="address" id="address" rows={2} required maxLength={300} />
+      <label htmlFor="instructions">Delivery instructions (optional)</label><textarea name="instructions" id="instructions" rows={2} maxLength={180} />
+      <label htmlFor="payment">Payment method</label>
+      <select id="payment" name="payment"><option>Cash on delivery</option><option>Bank transfer</option></select>
+      <div className="row total">Subtotal <span>{subtotal(lines)}</span></div>
+      <p className="small">Delivery charges are excluded from this preview.</p>
+      <button className="btn">Review order</button>
+      <button type="button" className="link" onClick={back}>Back to bag</button>
+    </form>
+    {review && <div className="panel-body checkout-info">
+      <h3>Order preview</h3>
+      {lines.map((line, index) => <p key={index}>{line.quantity} × {line.gift.name} {line.option} {line.note}</p>)}
+      <p className="total">Subtotal {subtotal(lines)} · Delivery excluded</p>
+      {Array.from(review.entries()).map(([field, value]) => <p key={field}>{String(value)}</p>)}
+      {review.get('payment') === 'Bank transfer' && <p>Subject to manual verification</p>}
+      <p className="small">No order or payment has been sent.</p>
+      <button className="link" onClick={() => setReview(undefined)}>Edit details</button>
+      <button className="btn checkout-btn" onClick={back}>Return to bag</button>
+    </div>}
+  </>
+}
+
+export function GiftRequest() {
+  const [preview, setPreview] = useState<FormData>()
+  const today = new Date()
+  const minimum = new Date(today.getTime() - today.getTimezoneOffset() * 60000).toISOString().slice(0, 10)
+  return <>
+    <form className="panel-body" hidden={!!preview} onSubmit={event => {
+      event.preventDefault()
+      setPreview(new FormData(event.currentTarget))
+    }}>
+      <p className="small">Describe your idea to preview a custom gift request. This stays on your device.</p>
+      <label htmlFor="idea">What would you like to create?</label>
+      <textarea name="idea" id="idea" required rows={4} maxLength={500} placeholder="Describe the gift, colours and details" />
+      <label htmlFor="event">Occasion</label><input name="event" id="event" maxLength={60} placeholder="Optional" />
+      <label htmlFor="limit">Budget (PKR)</label><input name="limit" id="limit" type="number" min="1" required />
+      <label htmlFor="date">Preferred delivery date</label><input name="date" id="date" type="date" min={minimum} required />
+      <button className="btn">Preview request</button>
+    </form>
+    {preview && <div className="panel-body checkout-info">
+      <h3>Request preview</h3>
+      <p>{String(preview.get('event'))}</p>
+      <p className="total">{String(preview.get('idea'))} · {money(Number(preview.get('limit')))} · {String(preview.get('date'))}</p>
+      <p>Preview only. Your request has not been sent.</p>
+      <button className="link" onClick={() => setPreview(undefined)}>Edit request</button>
+    </div>}
+  </>
+}
