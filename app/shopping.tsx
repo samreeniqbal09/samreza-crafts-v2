@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { money, type Gift, type Line } from './catalogue'
 import { Icon, Photo } from './ui'
 import { useShopping } from './session'
@@ -128,17 +128,38 @@ export function Bag({ lines, update, checkout, close }: {
 
 export function Checkout({ lines, back }: { lines: Line[]; back: () => void }) {
   const [review, setReview] = useState<FormData>()
+  const heading = useRef<HTMLHeadingElement>(null)
+  const customer = useRef<HTMLInputElement>(null)
+  useEffect(() => {
+    const target = review ? heading.current : customer.current
+    target?.closest('dialog')?.scrollTo({ top: 0, behavior: 'instant' })
+    target?.focus({ preventScroll: true })
+  }, [review])
+
   return <>
     <form className="panel-body" hidden={!!review} onSubmit={event => {
       event.preventDefault()
-      setReview(new FormData(event.currentTarget))
+      const form = event.currentTarget
+      const phone = form.elements.namedItem('phone') as HTMLInputElement
+      const digits = phone.value.replace(/[ ()-]/g, '')
+      if (!/^\+?\d{7,15}$/.test(digits)) {
+        phone.setCustomValidity('Enter a phone number with 7 to 15 digits.')
+        phone.reportValidity()
+        return
+      }
+      setReview(new FormData(form))
     }}>
       <p className="small">Use sample details for this preview. No order will be placed.</p>
-      <label htmlFor="customer">Full name</label><input name="customer" id="customer" required maxLength={100} />
-      <label htmlFor="phone">Phone number</label><input name="phone" id="phone" type="tel" required pattern="[0-9+ ()\-]{7,18}" />
+      <label htmlFor="customer">Full name</label><input ref={customer} name="customer" id="customer" required maxLength={100} pattern=".*\S.*" />
+      <label htmlFor="phone">Phone number</label>
+      <input name="phone" id="phone" type="tel" required maxLength={24} onInput={event => event.currentTarget.setCustomValidity('')} />
       <label htmlFor="email">Email (optional)</label><input name="email" id="email" type="email" />
-      <label htmlFor="city">City</label><input name="city" id="city" required maxLength={80} />
-      <label htmlFor="address">Delivery address</label><textarea name="address" id="address" rows={2} required maxLength={300} />
+      <label htmlFor="city">City</label><input name="city" id="city" required maxLength={80} pattern=".*\S.*" />
+      <label htmlFor="address">Delivery address</label>
+      <textarea name="address" id="address" rows={2} required maxLength={300} onChange={event => {
+        const field = event.currentTarget
+        field.setCustomValidity(field.value.trim() ? '' : 'Enter a delivery address.')
+      }} />
       <label htmlFor="instructions">Delivery instructions (optional)</label><textarea name="instructions" id="instructions" rows={2} maxLength={180} />
       <label htmlFor="payment">Payment method</label>
       <select id="payment" name="payment"><option>Cash on delivery</option><option>Bank transfer</option></select>
@@ -148,12 +169,28 @@ export function Checkout({ lines, back }: { lines: Line[]; back: () => void }) {
       <button type="button" className="link" onClick={back}>Back to bag</button>
     </form>
     {review && <div className="panel-body checkout-info">
-      <h3>Order preview</h3>
-      {lines.map((line, index) => <p key={index}>{line.quantity} × {line.gift.name} {line.option} {line.note}</p>)}
-      <p className="total">Subtotal {subtotal(lines)} · Delivery excluded</p>
-      {Array.from(review.entries()).map(([field, value]) => <p key={field}>{String(value)}</p>)}
-      {review.get('payment') === 'Bank transfer' && <p>Subject to manual verification</p>}
-      <p className="small">No order or payment has been sent.</p>
+      <h3 ref={heading} tabIndex={-1}>Order preview</h3>
+      <p className="small">Preview only. No order or payment has been sent.</p>
+      {lines.map(line => <article className="item" key={JSON.stringify([line.gift.id, line.option, line.note])}>
+        <div className="photo"><Photo gift={line.gift} option={line.option} /></div>
+        <div>
+          <p>{line.quantity} × {line.gift.name}</p>
+          {line.option && <p className="small">{line.option}</p>}
+          {line.note && <p className="small">Gift note: {line.note}</p>}
+          <strong>{money(line.gift.price * line.quantity)}</strong>
+        </div>
+      </article>)}
+      <div className="row total">Subtotal <span>{subtotal(lines)}</span></div>
+      <p className="small">Delivery charges excluded</p>
+      <h3>Delivery details</h3>
+      <p>{String(review.get('customer'))}</p>
+      <p>{String(review.get('phone'))}</p>
+      <p>{String(review.get('email'))}</p>
+      <p>{String(review.get('address'))}, {String(review.get('city'))}</p>
+      {Boolean(review.get('instructions')) && <p>Instructions: {String(review.get('instructions'))}</p>}
+      <h3>Payment method</h3>
+      <p>{String(review.get('payment'))}</p>
+      {review.get('payment') === 'Bank transfer' && <p className="small">An authorized admin must verify the transfer.</p>}
       <button className="link" onClick={() => setReview(undefined)}>Edit details</button>
       <button className="btn checkout-btn" onClick={back}>Return to bag</button>
     </div>}
