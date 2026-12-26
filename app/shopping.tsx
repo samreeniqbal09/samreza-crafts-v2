@@ -3,6 +3,30 @@ import { money, type Gift, type Line } from './catalogue'
 import { Icon, Photo } from './ui'
 import { useShopping } from './session'
 
+function GiftFields({ gift, option, note, onOptionChange }: {
+  gift: Gift; option?: string; note?: string; onOptionChange?: (value: string) => void
+}) {
+  return <>
+    {gift.options && <>
+      <label htmlFor="wrap">Wrapping</label>
+      <select id="wrap" name="option" defaultValue={option} onChange={event => onOptionChange?.(event.target.value)}>
+        {gift.options.map(value => <option key={value}>{value}</option>)}
+      </select>
+    </>}
+    {gift.personal && <>
+      <label htmlFor="name">Name or initials</label>
+      <input id="name" name="option" required maxLength={12} pattern=".*\S.*" defaultValue={option} placeholder="Up to 12 characters" />
+    </>}
+    <label htmlFor="note">Gift note (optional)</label>
+    <textarea id="note" name="note" rows={2} maxLength={180} defaultValue={note} placeholder="Write a message for the recipient" />
+  </>
+}
+
+function giftDetails(form: HTMLFormElement) {
+  const data = new FormData(form)
+  return { option: String(data.get('option') ?? '').trim(), note: String(data.get('note')).trim() }
+}
+
 export function Product({ gift, add }: { gift: Gift; add: (gift: Gift, option: string, note: string) => void }) {
   const { saved, setSaved } = useShopping()
   const isSaved = saved.includes(gift.id)
@@ -19,26 +43,15 @@ export function Product({ gift, add }: { gift: Gift; add: (gift: Gift, option: s
     </div>
     <form className="panel-body" onSubmit={event => {
       event.preventDefault()
-      const data = new FormData(event.currentTarget)
-      add(gift, wrap || String(data.get('name') || '').trim(), String(data.get('note')).trim())
+      const { option, note } = giftDetails(event.currentTarget)
+      add(gift, option, note)
     }}>
       <p className="eyebrow">{gift.group}</p>
       <h1>{gift.name}</h1>
       <p className="price">{money(gift.price)}</p>
       <p className="small">Sample product and price</p>
       <p className="small">{gift.note}</p>
-      {gift.options && <>
-        <label htmlFor="wrap">Wrapping</label>
-        <select id="wrap" value={wrap} onChange={event => setWrap(event.target.value)}>
-          {gift.options.map(option => <option key={option}>{option}</option>)}
-        </select>
-      </>}
-      {gift.personal && <>
-        <label htmlFor="name">Name or initials</label>
-        <input id="name" name="name" required maxLength={12} pattern=".*\S.*" placeholder="Up to 12 characters" />
-      </>}
-      <label htmlFor="note">Gift note (optional)</label>
-      <textarea id="note" name="note" rows={2} maxLength={180} placeholder="Write a message for the recipient" />
+      <GiftFields gift={gift} option={wrap} onOptionChange={setWrap} />
       <button className="btn">Add to cart · {money(gift.price)}</button>
       <details>
         <summary>Delivery &amp; payment <Icon name="down" /></summary>
@@ -55,6 +68,31 @@ function subtotal(lines: Line[]) {
 export function Bag({ lines, update, checkout, close }: {
   lines: Line[]; update: (lines: Line[]) => void; checkout: () => void; close: () => void
 }) {
+  const [editing, setEditing] = useState<Line>()
+
+  function saveDetails(form: HTMLFormElement, target: Line) {
+    const details = giftDetails(form)
+    const match = lines.find(line => line !== target && line.gift.id === target.gift.id
+      && line.option === details.option && line.note === details.note)
+    if (match) {
+      update(lines.filter(line => line !== target).map(line =>
+        line === match ? { ...line, quantity: line.quantity + target.quantity } : line))
+    } else {
+      update(lines.map(line => line === target ? { ...line, ...details } : line))
+    }
+    setEditing(undefined)
+  }
+
+  if (editing) return <form className="panel-body" onSubmit={event => {
+    event.preventDefault()
+    saveDetails(event.currentTarget, editing)
+  }}>
+    <h3>{editing.gift.name}</h3>
+    <GiftFields gift={editing.gift} option={editing.option} note={editing.note} />
+    <button className="btn">Save changes</button>
+    <button type="button" className="link" onClick={() => setEditing(undefined)}>Cancel</button>
+  </form>
+
   function setQuantity(target: Line, quantity: number) {
     update(lines.map(line => line === target ? { ...line, quantity } : line).filter(line => line.quantity > 0))
   }
@@ -64,7 +102,8 @@ export function Bag({ lines, update, checkout, close }: {
         <div className="photo"><Photo gift={line.gift} option={line.option} /></div>
         <div>
           <h3>{line.gift.name}</h3>
-          <p className="small">{line.option}{line.note && ' · Gift note: ' + line.note}</p>
+          {line.option && <p className="small">{line.option}</p>}
+          {line.note && <p className="small">Gift note: {line.note}</p>}
           <div className="row">
             <div className="stepper">
               <button aria-label="Decrease quantity" onClick={() => setQuantity(line, line.quantity - 1)}>−</button>
@@ -73,7 +112,10 @@ export function Bag({ lines, update, checkout, close }: {
             </div>
             <strong>{money(line.quantity * line.gift.price)}</strong>
           </div>
-          <button className="link" onClick={() => setQuantity(line, 0)}>Remove</button>
+          <div className="row">
+            <button className="link" onClick={() => setEditing(line)}>Edit gift</button>
+            <button className="link" onClick={() => setQuantity(line, 0)}>Remove</button>
+          </div>
         </div>
       </article>)}
       <div className="row total" aria-live="polite">Subtotal <span>{subtotal(lines)}</span></div>
