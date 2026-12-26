@@ -1,14 +1,21 @@
 import { useState } from 'react'
 import { money, type Gift, type Line } from './catalogue'
 import { Icon, Photo } from './ui'
+import { useShopping } from './session'
 
 export function Product({ gift, add }: { gift: Gift; add: (gift: Gift, option: string, note: string) => void }) {
+  const { saved, setSaved } = useShopping()
+  const isSaved = saved.includes(gift.id)
   const [zoomed, setZoomed] = useState(false)
   const [wrap, setWrap] = useState(gift.options?.[0] || '')
   return <div className="product-layout">
     <div className="gallery">
       <div className={zoomed ? 'photo zoomed' : 'photo'}><Photo gift={gift} option={wrap} /></div>
-      <button className="zoom" onClick={() => setZoomed(!zoomed)}>{zoomed ? 'Zoom out' : 'Zoom in'}</button>
+      <button className="save icon-btn" aria-label={`Save ${gift.name} to wishlist`} aria-pressed={isSaved}
+        onClick={() => setSaved(ids => ids.includes(gift.id) ? ids.filter(id => id !== gift.id) : [...ids, gift.id])}>
+        <Icon name="heart" />
+      </button>
+      <button className="zoom" aria-pressed={zoomed} onClick={() => setZoomed(!zoomed)}>{zoomed ? 'Zoom out' : 'Zoom in'}</button>
     </div>
     <form className="panel-body" onSubmit={event => {
       event.preventDefault()
@@ -18,6 +25,7 @@ export function Product({ gift, add }: { gift: Gift; add: (gift: Gift, option: s
       <p className="eyebrow">{gift.group}</p>
       <h1>{gift.name}</h1>
       <p className="price">{money(gift.price)}</p>
+      <p className="small">Sample product and price</p>
       <p className="small">{gift.note}</p>
       {gift.options && <>
         <label htmlFor="wrap">Wrapping</label>
