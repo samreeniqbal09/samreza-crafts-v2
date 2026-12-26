@@ -6,7 +6,13 @@
 | Create the new repository and grant collaborator access | Complete | Samreen Iqbal |
 | Port storefront to React and add dedicated product pages | Complete | Codex |
 | Approve the new logo, banner and navigation | Complete | Adnan Khan |
-| Build shareable collection pages | Proposed | Samreen Iqbal |
+| Build shareable collection pages | Merged in [PR #1](https://github.com/samreeniqbal09/samreza-crafts-v2/pull/1) | Samreen Iqbal |
+| Preserve collection filters in shareable URLs | Assigned | Samreen Iqbal |
+| Preserve the bag and wishlist across refreshes | Implemented | Adnan Khan |
+| Add product page wishlist controls and titles | Implemented | Adnan Khan |
+| Edit gift details in the bag | Implemented | Adnan Khan |
+| Validate checkout and show an itemized preview | Implemented | Adnan Khan |
+| Preview custom gift requests with reference photos | Implemented | Adnan Khan |
 | Confirm actual catalogue, pricing, stock and delivery rules | Pending | Unassigned |
 | Build catalogue management, guest checkout and order tracking | Pending | Unassigned |
 | Add manual payment verification and inventory controls | Pending | Unassigned |
