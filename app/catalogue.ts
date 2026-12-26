@@ -13,6 +13,9 @@ export interface Gift {
 }
 
 export const categories = ['All gifts', 'Bouquets', 'Cards', 'Gift Boxes', 'Baskets', 'Bracelets']
+export const toSlug = (name: string) => name.toLowerCase().replace(/ /g, '-')
+export const categoryFromSlug = (slug: string) =>
+  categories.find((category) => toSlug(category) === slug)
 export const occasions = ['Birthday', 'Anniversary', 'Thank you']
 export const gifts: Gift[] = [
   { id: 'roses', name: 'Blush Rose Bouquet', group: 'Bouquets', price: 2400, note: 'Pink roses and baby’s breath', occasions: ['Birthday', 'Anniversary'], src: '/roses.jpg' },

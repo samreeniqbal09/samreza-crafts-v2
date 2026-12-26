@@ -2,7 +2,8 @@
 
 import { useRef, useState } from 'react'
 import Link from 'next/link'
-import { categories, gifts, money, occasions, type Gift } from './catalogue'
+import { useRouter } from 'next/navigation'
+import { categories, gifts, money, occasions, toSlug, type Gift } from './catalogue'
 import { useShopping } from './session'
 import { Icon, Logo, Panel, Photo } from './ui'
 import { Bag, Checkout, GiftRequest, Product } from './shopping'
@@ -14,9 +15,10 @@ const titles = {
 type View = keyof typeof titles
 const defaults = { category: 'All gifts', occasion: '', budget: 0, sort: '' }
 
-export default function Store({ selected }: { selected?: Gift }) {
+export default function Store({ selected, collection }: { selected?: Gift; collection?: string }) {
+  const router = useRouter()
   const [view, setView] = useState<View>()
-  const [filters, setFilters] = useState(defaults)
+  const [filters, setFilters] = useState({ ...defaults, category: collection || 'All gifts' })
   const { saved, setSaved, bag, setBag } = useShopping()
   const [query, setQuery] = useState('')
   const shop = useRef<HTMLElement>(null)
@@ -33,11 +35,20 @@ export default function Store({ selected }: { selected?: Gift }) {
     nav.current?.querySelectorAll('details[open]').forEach(element => element.removeAttribute('open'))
   }
 
+  // Changes filters but stays in the current collection
   function browse(changes: Partial<typeof defaults>) {
     setView(undefined)
     closeMenus()
-    setFilters({ ...defaults, ...changes })
+    setFilters({ ...defaults, category: filters.category, ...changes })
     requestAnimationFrame(() => shop.current?.scrollIntoView())
+  }
+
+  // Goes to a collection's own URL
+  function openCollection(category: string) {
+    if (category === collection) return browse({})
+    setView(undefined)
+    closeMenus()
+    router.push('/collections/' + toSlug(category))
   }
 
   function add(gift: Gift, option = '', note = '') {
@@ -58,7 +69,7 @@ export default function Store({ selected }: { selected?: Gift }) {
       <details name="navigation" open={mobile || undefined}>
         <summary>Shop <Icon name="down" /></summary>
         <div className="links">{categories.map(category =>
-          <button key={category} onClick={() => browse({ category })}>{category}<Icon name="arrow" /></button>
+          <button key={category} onClick={() => openCollection(category)}>{category}<Icon name="arrow" /></button>
         )}</div>
       </details>
       <details name="navigation">
@@ -104,7 +115,7 @@ export default function Store({ selected }: { selected?: Gift }) {
       {selected ? <section className="shop product-page">
         <Link className="link" href="/#shop">Back to gifts</Link>
         <Product gift={selected} add={add} />
-      </section> : <section className="hero">
+      </section> : !collection && <section className="hero">
         <div className="intro">
           <p className="eyebrow">Handmade gifts &amp; crafts</p>
           <h1>A little something<br /><em>just for them.</em></h1>
@@ -125,7 +136,7 @@ export default function Store({ selected }: { selected?: Gift }) {
         </div>
         <p className="small catalogue-note">Preview collection · Sample prices in PKR</p>
         <div className="chips" aria-label="Collections">{categories.map(category =>
-          <button key={category} aria-pressed={category === filters.category} onClick={() => browse({ category })}>{category}</button>
+          <button key={category} aria-pressed={category === filters.category} onClick={() => openCollection(category)}>{category}</button>
         )}</div>
         <div className="grid">
           {visible.map(gift => {
@@ -144,7 +155,7 @@ export default function Store({ selected }: { selected?: Gift }) {
             </article>
           })}
           {!visible.length && <div className="empty">
-            <p>No gifts match these filters.</p><button className="btn" onClick={() => browse({})}>Show all gifts</button>
+            <p>No gifts match these filters.</p><button className="btn" onClick={() => browse({})}>Clear filters</button>
           </div>}
         </div>
       </section>
@@ -157,7 +168,7 @@ export default function Store({ selected }: { selected?: Gift }) {
     {view && <Panel key={view} id={view} title={titles[view]} close={() => setView(undefined)}>
       {view === 'menu' && <div className="panel-body">
         {navigation(true)}
-        <button className="menu-feature" onClick={() => browse({ category: 'Gift Boxes' })}>
+        <button className="menu-feature" onClick={() => openCollection('Gift Boxes')}>
           <img src="/cover.jpg" alt="" />
           <span>Gift boxes <Icon name="arrow" /></span>
         </button>
@@ -168,7 +179,7 @@ export default function Store({ selected }: { selected?: Gift }) {
       {view === 'filters' && <form className="panel-body" onSubmit={event => {
         event.preventDefault()
         const data = new FormData(event.currentTarget)
-        browse({ category: filters.category, occasion: String(data.get('occasion')), budget: Number(data.get('budget')), sort: String(data.get('sort')) })
+        browse({ occasion: String(data.get('occasion')), budget: Number(data.get('budget')), sort: String(data.get('sort')) })
       }}>
         <label htmlFor="occasion">Occasion</label>
         <select name="occasion" id="occasion" defaultValue={filters.occasion}>
