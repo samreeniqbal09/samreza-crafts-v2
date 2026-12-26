@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { money, type Gift, type Line } from './catalogue'
 import { Icon, Photo } from './ui'
 import { useShopping } from './session'
+export { GiftRequest } from './gift-request'
 
 function GiftFields({ gift, option, note, onOptionChange }: {
   gift: Gift; option?: string; note?: string; onOptionChange?: (value: string) => void
@@ -193,33 +194,6 @@ export function Checkout({ lines, back }: { lines: Line[]; back: () => void }) {
       {review.get('payment') === 'Bank transfer' && <p className="small">An authorized admin must verify the transfer.</p>}
       <button className="link" onClick={() => setReview(undefined)}>Edit details</button>
       <button className="btn checkout-btn" onClick={back}>Return to bag</button>
-    </div>}
-  </>
-}
-
-export function GiftRequest() {
-  const [preview, setPreview] = useState<FormData>()
-  const today = new Date()
-  const minimum = new Date(today.getTime() - today.getTimezoneOffset() * 60000).toISOString().slice(0, 10)
-  return <>
-    <form className="panel-body" hidden={!!preview} onSubmit={event => {
-      event.preventDefault()
-      setPreview(new FormData(event.currentTarget))
-    }}>
-      <p className="small">Describe your idea to preview a custom gift request. This stays on your device.</p>
-      <label htmlFor="idea">What would you like to create?</label>
-      <textarea name="idea" id="idea" required rows={4} maxLength={500} placeholder="Describe the gift, colours and details" />
-      <label htmlFor="event">Occasion</label><input name="event" id="event" maxLength={60} placeholder="Optional" />
-      <label htmlFor="limit">Budget (PKR)</label><input name="limit" id="limit" type="number" min="1" required />
-      <label htmlFor="date">Preferred delivery date</label><input name="date" id="date" type="date" min={minimum} required />
-      <button className="btn">Preview request</button>
-    </form>
-    {preview && <div className="panel-body checkout-info">
-      <h3>Request preview</h3>
-      <p>{String(preview.get('event'))}</p>
-      <p className="total">{String(preview.get('idea'))} · {money(Number(preview.get('limit')))} · {String(preview.get('date'))}</p>
-      <p>Preview only. Your request has not been sent.</p>
-      <button className="link" onClick={() => setPreview(undefined)}>Edit request</button>
     </div>}
   </>
 }
